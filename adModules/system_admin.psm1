@@ -291,6 +291,35 @@ function Configure-DHCP-Service {
     Write-Host "DHCP configuration completed"
 }
 
+
+#=====================Top Ten System Errors Function=====================
+
+function Get-TopTenSystemErrors {
+    param(
+        [string]$IPAddress
+    )
+
+    $LogFolder = "C:\myLogs"
+    $LogFile = "C:\myLogs\toptenerrors.txt"
+
+    if (!(Test-Path $LogFolder)) {
+        New-Item -Path $LogFolder -ItemType Directory | Out-Null
+    }
+
+    Write-Host "Checking system errors on $IPAddress..."
+
+    Get-WinEvent -ComputerName $IPAddress `
+        -FilterHashtable @{
+            LogName = 'System'
+            Level = 2
+        } -MaxEvents 10 |
+        Select-Object TimeCreated, Id, ProviderName, LevelDisplayName, Message |
+        Format-List |
+        Out-File -FilePath $LogFile -Encoding UTF8
+
+    Write-Host "Top ten system errors saved to $LogFile"
+}
+
 Export-ModuleMember -Function @(
     'Write-ServerLog',
     'Test-Server',
@@ -300,8 +329,10 @@ Export-ModuleMember -Function @(
     'create-adou',
     'create-aduser',
     'Join-ComputerToDomain',
-    'Configure-DHCP-Service'
+    'Configure-DHCP-Service',
+    'Get-TopTenSystemErrors'
 )
+
 
 
 <##=========================GPO===================================
