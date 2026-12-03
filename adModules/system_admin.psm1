@@ -170,16 +170,139 @@ function create-aduser {
     }
 }
 
+#=====================Join Computer To Domain=====================
+
+function Join-ComputerToDomain {
+    param(
+        [string]$trgIPAddress
+    )
+
+    # Check if the target computer is reachable
+    if (Test-NetConnection -ComputerName $trgIPAddress -Port 5985 -InformationLevel Quiet) {
+
+        Write-Host "Computer is reachable."
+
+        # Get local administrator credentials
+        $localCredential = Get-Credential -Message "Enter local administrator credentials"
+
+        # Get domain administrator credentials
+        $domainCredential = Get-Credential -Message "Enter domain administrator credentials"
+
+        # Get domain name
+        $domainName = (Get-ADDomain).DNSRoot
+
+        # Join the computer to the domain
+        Add-Computer -ComputerName $trgIPAddress `
+            -DomainName $domainName `
+            -LocalCredential $localCredential `
+            -Credential $domainCredential `
+            -PassThru
+
+    }
+    else {
+        Write-Host "Computer is not reachable from Server1."
+    }
+}
+
+
+#=====================Configure DHCP Service=====================
+
+function Configure-DHCP-Service {
+
+    $networkIP = "10.1.1.0"
+
+    # Check DHCP Windows Feature
+    function Get-DHCP-WindowsFeature {
+        $feature = Get-WindowsFeature -Name DHCP
+
+        if (-not $feature.Installed) {
+            Install-WindowsFeature DHCP -IncludeManagementTools
+            Write-Host "DHCP feature installed"
+        }
+        else {
+            Write-Host "DHCP feature is already installed"
+        }
+    }
+
+    # Authorize DHCP server in Active Directory
+    function Authorize-This-Server {
+        $authorizedServer = Get-DhcpServerInDC |
+            Where-Object { $_.IPAddress -eq "10.1.1.1" }
+
+        if (-not $authorizedServer) {
+            Add-DhcpServerInDC `
+                -DnsName "SERVER1.FSmicksandmacks.local" `
+                -IPAddress "10.1.1.1"
+
+            Write-Host "DHCP server authorized"
+        }
+        else {
+            Write-Host "DHCP server is already authorized"
+        }
+    }
+
+    # Check current DHCP settings
+    function Get-Current-DHCPSettings {
+        Get-DhcpServerv4Scope
+    }
+
+    # Create DHCP IP range
+    function Set-IPRanges-ForClients {
+        $scope = Get-DhcpServerv4Scope |
+            Where-Object { $_.ScopeId -eq $networkIP }
+
+        if (-not $scope) {
+            Add-DhcpServerv4Scope `
+                -Name "10.1.1.0" `
+                -StartRange "10.1.1.100" `
+                -EndRange "10.1.1.200" `
+                -SubnetMask "255.255.255.0" `
+                -State Active
+
+            Write-Host "DHCP scope created"
+        }
+        else {
+            Write-Host "DHCP scope already exists"
+        }
+    }
+
+    # Configure DHCP client options
+    function Set-DHCP-Client-Option {
+        Set-DhcpServerv4OptionValue `
+            -ScopeId $networkIP `
+            -Router "10.1.1.2" `
+            -DnsServer "10.1.1.1" `
+            -DnsDomain (Get-ADDomain).DNSRoot
+
+        Write-Host "DHCP client options configured"
+    }
+
+    # Run DHCP configuration functions
+    Get-DHCP-WindowsFeature
+
+    Authorize-This-Server
+
+    Write-Host "Checking current DHCP settings..."
+    Get-Current-DHCPSettings
+
+    Set-IPRanges-ForClients
+    Set-DHCP-Client-Option
+
+    Write-Host "DHCP configuration completed"
+}
+
 Export-ModuleMember -Function @(
     'Write-ServerLog',
     'Test-Server',
-    'Promote-DC'
-    'Connect-ToComputer'
+    'Promote-DC',
+    'Connect-ToComputer',
     'check-aduser',
     'create-adou',
-    'create-aduser'
+    'create-aduser',
+    'Join-ComputerToDomain',
+    'Configure-DHCP-Service'
 )
-#Check the Eport-moduleMember
+
 
 <##=========================GPO===================================
 
