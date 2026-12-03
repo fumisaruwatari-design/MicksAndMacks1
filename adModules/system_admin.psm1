@@ -320,6 +320,59 @@ function Get-TopTenSystemErrors {
     Write-Host "Top ten system errors saved to $LogFile"
 }
 
+
+#=====================Disk Cleanup Scheduled Task=====================
+
+function Register-DiskCleanupTask {
+    param(
+        [string]$IPAddress = "localhost"
+    )
+
+    $CreateTask = {
+        $TaskName = "DailyDiskCleanup"
+        $Cleanmgr = "$env:SystemRoot\System32\cleanmgr.exe"
+
+        if (!(Test-Path $Cleanmgr)) {
+            throw "Disk Cleanup (cleanmgr.exe) is not installed on this computer."
+        }
+
+        $Action = New-ScheduledTaskAction `
+            -Execute $Cleanmgr `
+            -Argument "/verylowdisk"
+
+        $Trigger = New-ScheduledTaskTrigger `
+            -Daily `
+            -At "6:00AM"
+
+        $Principal = New-ScheduledTaskPrincipal `
+            -UserId "SYSTEM" `
+            -LogonType ServiceAccount `
+            -RunLevel Highest
+
+        Register-ScheduledTask `
+            -TaskName $TaskName `
+            -Action $Action `
+            -Trigger $Trigger `
+            -Principal $Principal `
+            -Description "Run Disk Cleanup every day at 6 AM" `
+            -Force
+
+        Write-Host "Daily Disk Cleanup task registered successfully."
+    }
+
+    if ($IPAddress -eq "localhost" -or $IPAddress -eq "127.0.0.1") {
+        & $CreateTask
+    }
+    else {
+        $Credential = Get-Credential
+
+        Invoke-Command `
+            -ComputerName $IPAddress `
+            -Credential $Credential `
+            -ScriptBlock $CreateTask
+    }
+}
+
 Export-ModuleMember -Function @(
     'Write-ServerLog',
     'Test-Server',
@@ -330,10 +383,9 @@ Export-ModuleMember -Function @(
     'create-aduser',
     'Join-ComputerToDomain',
     'Configure-DHCP-Service',
-    'Get-TopTenSystemErrors'
+    'Get-TopTenSystemErrors',
+    'Register-DiskCleanupTask'
 )
-
-
 
 <##=========================GPO===================================
 
