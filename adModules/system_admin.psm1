@@ -80,14 +80,6 @@ function Connect-ToComputer {
     Enter-PSSession -ComputerName $ComputerName -Credential $Credential
 }
 
-Export-ModuleMember -Function Connect-ToComputer
-
-Export-ModuleMember -Function @(
-    'Write-ServerLog',
-    'Test-Server',
-    'Promote-DC'
-    'Connect-ToComputer'
-)
 #Create CSV Files
 #=====================Create AD OU=============================
 
@@ -321,6 +313,8 @@ function Get-TopTenSystemErrors {
 }
 
 
+
+
 #=====================Disk Cleanup Scheduled Task=====================
 
 function Register-DiskCleanupTask {
@@ -378,88 +372,24 @@ Export-ModuleMember -Function @(
     'Test-Server',
     'Promote-DC',
     'Connect-ToComputer',
-    'check-aduser',
     'create-adou',
     'create-aduser',
     'Join-ComputerToDomain',
     'Configure-DHCP-Service',
     'Get-TopTenSystemErrors',
-    'Register-DiskCleanupTask'
+    'Register-DiskCleanupTask',
+    'Get-DHCP-WindowsFeature',
+    'Authorize-This-Server',
+    'Get-Current-DHCPSettings',
+    'Set-IPRanges-ForClients',
+    'Set-DHCP-Client-Option',
+    'get-myName',
+    'get-myFirstname',
+    'configure-dhcp-service',
+    'get-this-serverIPAddr',
+    'get-dhcp-windowsFeature',
+    'authorize-this-server',
+    'set-ipranges-forClients',
+    'set-dhcp-client-option'
 )
-
-<##=========================GPO===================================
-
-$gpoName = "Disable Control Panel"
- New-GPO -Name $gpoName -Comment "This GPO diables the Control Panel for a client"
- Set-GPRegistryValue -Name $gpoName `
- -Key "HKCU\software\Microsoft\Windows\CurrentVersion\Policies\Explorer" `
- -ValueName "NoControlPanel" `
- -Type DWord `
- -Value 1
-
- (Get-ADOrganizationalUnit).DistinguishedName
- New-GPLink -Name $gpoName -Target "OU=HR,$((Get-ADDomain).DistinguishedName)"
-
- function get-myName{
-    function get-myFirstname{
-        return "Fumika"
-    }
-    get-myFirstname
- }
-
- Write-Host get-myName
-
- function configure-dhcp-service{
-    $networkIP = "192.168.100.0"
-    function get-this-serverIPAddr{
-        return  ((Get-NetIPAddress -AddressFamily IPv4) | Where-Object{
-            $_.InterfaceAlias -notlike "*Loopback*"
-            }).IPAddress
-    }
-    function get-dhcp-windowsFeature{
-        $feature = Get-WindowsFeature -Name DHCP
-        if(-not $feature.Installed -eq $true){
-            Install-WindowsFeature -Name DHCP -IncludeManagementTools
-            Write-Host "dhcp feature installed" -ForegroundColor Green
-        }
-    }
-    function authorize-this-server{
-        Add-DhcpServerInDc -dnsname ((Get-ADDomain).InfrastructureMaster)
-        -IPAddress (get-this-serverIPAddr)
-    }
-    function set-ipranges-forClients{
-        Add-dhcpserver4scope `
-        -name $networkIP `
-        -startrange "192.168.100.80" `
-        -endrange "192.168.100.100" `
-        -subnetMask = "255.255.255.0" `
-        -state active
-
-        Add-DhcpServer4Scope -Name "192.168.100.0" -StartRange "192.168.100.150" -EndRange "192.168.100.16" -SubnetMask "255.255.255.0" 
-    }
-    function set-dhcp-client-option{
-        -scopeid $networkIP `
-        -dnsserver (get-this-serverIPAddr) `
-        -dnsDomain ((Get-ADForest).rootdomain)
-    }
-    #Called 1st
-    #Write-Host "Running install windows feature"
-    #get-dhcp-windowsFeature
-    #Called 2nd
-    #Write-Host "Running authorize"
-    #authorize-this-server
-    #Called 3rd
-    Write-Host "Running iprange"
-    set-ipranges-forClients
-    #Called 4th
-    Write-Host "Running client option"
-    set-dhcp-client-option
-    #Called 5th
-    Write-Host "restarting"
-    Restart-Service dhcp
-}
-
- configure-dhcp-service
- (Get-ADDomain).InfrastructureMaster
- #>
 
